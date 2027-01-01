@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="docs/assets/app-icon.png" width="128" height="128" alt="PasteFlow Logo" style="border-radius: 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);" />
+  <img src="docs/assets/app-icon.png?v=2" width="128" height="128" alt="PasteFlow Logo" style="border-radius: 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);" />
 
   # PasteFlow (流贴)
 
@@ -41,7 +41,7 @@
   - 完整支持文本、富文本（RTF / HTML / RTFD）、网页链接、图片、十六进制/RGB 颜色色块以及 Finder 文件列表。
 
 - **🔄 原生无缝自动更新**：
-  - 直连 GitHub Releases 官方 API，零第三方依赖；支持界面进度条、自动挂载 DMG 覆盖安装与平滑重启。
+  - 内置 GitHub 镜像代理加速（`gh-proxy.com`），失败时静默回退直连 GitHub Releases API，零第三方依赖；支持界面进度条、自动挂载 DMG 覆盖安装与平滑重启。
 
 ---
 
