@@ -27,9 +27,61 @@ jobs:
         run: |
           chmod +x scripts/*.sh
 
+      - name: 导入代码签名证书（若已配置 Secrets）
+        env:
+          CODESIGN_CERT_P12: ${{ secrets.CODESIGN_CERT_P12 }}
+          CODESIGN_CERT_PASSWORD: ${{ secrets.CODESIGN_CERT_PASSWORD }}
+          CODESIGN_IDENTITY_SECRET: ${{ secrets.CODESIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CODESIGN_CERT_P12:-}" ]]; then
+            echo "未配置 CODESIGN_CERT_P12，将使用默认 ad-hoc 签名 (-)"
+            exit 0
+          fi
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -base64 24)"
+          CERT_PATH="$RUNNER_TEMP/build_cert.p12"
+
+          printf '%s' "$CODESIGN_CERT_P12" | tr -d '\n\r ' | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+          security import "$CERT_PATH" \
+            -P "$CODESIGN_CERT_PASSWORD" \
+            -A \
+            -t cert \
+            -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASS" \
+            "$KEYCHAIN_PATH"
+
+          EXISTING_KEYCHAINS=$(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $EXISTING_KEYCHAINS
+
+          IDENTITY="${CODESIGN_IDENTITY_SECRET:-local dev}"
+          echo "CODESIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "SIGNING_KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+          echo "已导入签名证书列表："
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+
+          rm -f "$CERT_PATH"
+
       - name: 编译并打包应用及 DMG
         run: |
           ./scripts/dist.sh
+
+      - name: 清理临时签名钥匙串
+        if: always() && env.SIGNING_KEYCHAIN_PATH != ''
+        run: |
+          security delete-keychain "$SIGNING_KEYCHAIN_PATH" 2>/dev/null || true
 
       - name: 准备打包产物
         run: |
