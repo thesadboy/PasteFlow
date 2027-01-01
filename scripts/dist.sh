@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
 cd "$DIR"
@@ -10,6 +10,15 @@ DIST_DIR="$DIR/dist"
 DMG_NAME="$APP_NAME.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
 STAGING="$DIST_DIR/staging"
+SKIP_TESTS="${SKIP_TESTS:-0}"
+
+# Step 0: Run unit tests unless skipped
+if [[ "$SKIP_TESTS" != "1" ]]; then
+    echo "🧪 [0/5] Running unit tests (swift test)..."
+    swift test
+else
+    echo "⏭️  [0/5] Skipping unit tests (SKIP_TESTS=1)"
+fi
 
 # Step 1: Build
 "$DIR/scripts/build.sh"
@@ -19,10 +28,7 @@ echo "🗂  Preparing distribution staging..."
 rm -rf "$DIST_DIR"
 mkdir -p "$STAGING"
 
-# Copy app bundle into staging
 cp -R "$APP_BUNDLE" "$STAGING/$APP_NAME.app"
-
-# Create a symlink to /Applications for drag-and-drop install
 ln -s /Applications "$STAGING/Applications"
 
 # Step 3: Create DMG
@@ -32,16 +38,14 @@ hdiutil create \
     -srcfolder "$STAGING" \
     -ov \
     -format UDZO \
-    -fs HFS+ \
+    -imagekey zlib-level=9 \
     "$DMG_PATH" 2>/dev/null
 
-# Cleanup staging
 rm -rf "$STAGING"
-
-# Cleanup build artifacts (.app bundle)
 echo "🧹 Cleaning up build artifacts..."
 rm -rf "$DIR/build"
 
 echo ""
 echo "✅ DMG created at: $DMG_PATH"
-echo "   Size: $(du -sh "$DMG_PATH" | cut -f1)"
+echo "   Size:   $(du -sh "$DMG_PATH" | cut -f1)"
+echo "   SHA256: $(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"

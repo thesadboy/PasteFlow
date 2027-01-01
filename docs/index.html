@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PasteFlow (流贴) - 原生 macOS 剪贴板管理工具</title>
-  <meta name="description" content="PasteFlow 是一款专为 macOS 打造的原生剪贴板管理工具。横向卡片流、秒级呼出、原生 Finder 文件流转、全键盘盲打设计，轻巧、迅捷、纯本地离线运行。">
-  <meta name="keywords" content="PasteFlow, macOS, 剪贴板历史, 效率工具, 剪贴板管理, Swift, 原生应用, 快捷键, Finder">
+  <title>PasteFlow (流贴) v2.0 - 原生 macOS 加密剪贴板管理器</title>
+  <meta name="description" content="PasteFlow v2.0 是一款专为 macOS 打造的纯原生剪贴板管理工具。支持 AES-256-GCM 本地加密存储、FTS5 毫秒级全文检索、Vision 图片 OCR、Paste Stack 顺序粘贴队列与原生 Finder 文件流转。">
+  <meta name="keywords" content="PasteFlow, macOS, 剪贴板历史, 效率工具, 剪贴板管理, Swift, 原生应用, OCR, Paste Stack, AES-256, FTS5">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/app-icon-192.png">
   <link rel="stylesheet" href="css/style.css">
@@ -22,7 +22,7 @@
       <a href="#" class="brand">
         <img src="assets/app-icon.png" alt="PasteFlow Icon" class="brand-icon">
         <span>PasteFlow</span>
-        <span class="brand-tag">流贴</span>
+        <span class="brand-tag">流贴 v2.0</span>
       </a>
       <ul class="nav-links">
         <li><a href="#demo" class="nav-link">交互预览</a></li>
@@ -38,7 +38,7 @@
           </svg>
           <span>GitHub</span>
         </a>
-        <a href="#download" class="btn btn-primary">下载应用</a>
+        <a href="#download" class="btn btn-primary">下载 v2.0</a>
       </div>
     </div>
   </header>
@@ -49,15 +49,15 @@
       <div class="container">
         <div class="badge-capsule">
           <span class="pulse-dot"></span>
-          <span>纯原生 Swift 打造 · 专为 macOS 优化</span>
+          <span>v2.0 全面重构 · 纯原生 Swift · 零第三方依赖</span>
         </div>
         <h1 class="hero-title">
-          原生剪贴板管理器。<br>
-          简单，极速，沉浸。
+          原生加密剪贴板。<br>
+          极速，安全，顺手。
         </h1>
         <p class="hero-subtitle">
-          不抢占编辑器焦点，全键盘盲打极速粘贴，真实 Finder 文件无缝流转。<br>
-          零 Electron 臃肿，内存占用约 30MB，数据 100% 离线保存。
+          SQLite WAL + AES-256-GCM 磁盘零明文加密，FTS5 毫秒级全文检索与图片 OCR 识字。<br>
+          搭配 Paste Stack 顺序粘贴队列与不抢焦点悬浮面板，100% 本地离线运行。
         </p>
         <div class="hero-cta">
           <a href="#download" class="btn btn-primary btn-large">
@@ -86,7 +86,7 @@
           </span>
           <span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            100% 本地沙盒 · 零隐私上报
+            AES-256-GCM 静态加密 · 零遥测
           </span>
         </div>
       </div>
@@ -103,7 +103,7 @@
                 <span class="dot dot-yellow"></span>
                 <span class="dot dot-green"></span>
               </div>
-              <span class="stage-heading">交互预览：PasteFlow 悬浮面板仿真</span>
+              <span class="stage-heading">交互预览：PasteFlow v2.0 悬浮面板仿真</span>
             </div>
             <div class="stage-controls-hint">
               <span>快捷提示：按键盘 <kbd>←</kbd> <kbd>→</kbd> 切换卡片，按 <kbd>↩ Return</kbd> 模拟粘贴</span>
@@ -118,15 +118,15 @@
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="simSearchInput" class="sim-search-input" placeholder="实时过滤剪贴历史 (例如: swift, color, dmg)...">
+                <input type="text" id="simSearchInput" class="sim-search-input" placeholder="FTS5 实时搜索文本、链接、文件名或图片 OCR 文字 (例如: 发票, swift, dmg)...">
               </div>
               <div class="sim-tabs">
                 <button class="sim-tab active" data-category="all">全部历史</button>
-                <button class="sim-tab" data-category="code">代码</button>
+                <button class="sim-tab" data-category="text">文本</button>
+                <button class="sim-tab" data-category="image">图片 OCR</button>
+                <button class="sim-tab" data-category="link">链接</button>
                 <button class="sim-tab" data-category="color">色值</button>
                 <button class="sim-tab" data-category="file">文件</button>
-                <button class="sim-tab" data-category="link">链接</button>
-                <button class="sim-tab" data-category="text">纯文本</button>
               </div>
             </div>
 
@@ -137,9 +137,10 @@
 
             <div class="sim-footer-status">
               <div>
-                <span>全局快捷键唤出：</span>
-                <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>V</kbd>
-                <span style="margin-left: 6px; color: var(--text-tertiary);">(支持在偏好设置中自定义)</span>
+                <span>主面板：</span>
+                <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>V</kbd>
+                <span style="margin-left: 12px;">Paste Stack 队列：</span>
+                <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd>
               </div>
               <div id="copyToast" class="copy-toast">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>
@@ -156,68 +157,69 @@
       <div class="container">
         <div class="section-title-wrap">
           <span class="section-label">Architecture & Highlights</span>
-          <h2 class="section-title">专为 macOS 打磨的每一处细节</h2>
-          <p class="section-subtitle">告别臃肿的 Web 包装框架，回归瞬时响应的原生应用质感。</p>
+          <h2 class="section-title">v2.0 全新底层引擎，为 macOS 深度打磨</h2>
+          <p class="section-subtitle">从加密存储到毫秒检索，告别 Electron 臃肿框架，回归纯粹原生体验。</p>
         </div>
 
         <div class="bento-grid">
           <!-- Card 1 -->
           <div class="bento-card col-span-2">
             <div class="bento-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
             </div>
-            <h3 class="bento-title">原生 Finder 文件对象流转</h3>
+            <h3 class="bento-title">AES-256-GCM 全量加密 + FTS5 毫秒级检索</h3>
             <p class="bento-desc">
-              不仅仅处理文字与链接，PasteFlow 深度支持 macOS 剪贴板文件描述符。复制 Finder 文件后，自动提取系统原生文件类型图标，粘贴时无缝回填至 Finder 文件夹、桌面、微信或终端，而非单纯的路径文本。
+              底层采用 SQLite WAL 模式存储，所有文本、富文本与图片载荷均经 AES-256-GCM 透明加密落盘，主密钥由 macOS Keychain 托管，磁盘零明文残留。同时内置纯内存 FTS5 trigram 索引，万级历史记录下中英文任意子串皆可毫秒级实时过滤。
             </p>
             <div class="feature-tags">
-              <span class="feature-tag">文件对象流转</span>
-              <span class="feature-tag">系统原生图标</span>
-              <span class="feature-tag">多文件打包</span>
+              <span class="feature-tag">SQLite WAL</span>
+              <span class="feature-tag">AES-256-GCM</span>
+              <span class="feature-tag">Keychain 密钥托管</span>
+              <span class="feature-tag">FTS5 Trigram</span>
             </div>
           </div>
 
           <!-- Card 2 -->
           <div class="bento-card">
             <div class="bento-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
             </div>
-            <h3 class="bento-title">不夺取焦点架构</h3>
+            <h3 class="bento-title">Paste Stack 顺序粘贴队列</h3>
             <p class="bento-desc">
-              基于底层的 <code>nonactivatingPanel</code> 悬浮设计。无论正在哪款编辑器输入，唤出 PasteFlow 均绝不抢占当前窗口焦点，选中后毫秒级还原。
+              按 <kbd>⇧ ⌘ C</kbd> 呼出独立悬浮队列窗，开启录制后连续复制的多条内容自动入队，随后按先进先出顺序逐条粘贴，批量填表与搬运资料效率翻倍。
             </p>
           </div>
 
           <!-- Card 3 -->
           <div class="bento-card">
             <div class="bento-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </div>
-            <h3 class="bento-title">全键盘盲打交互</h3>
+            <h3 class="bento-title">Vision 图片 OCR 与链接预览</h3>
             <p class="bento-desc">
-              双手无需离开键位：<kbd>⌘ 1</kbd> ~ <kbd>⌘ 9</kbd> 极速粘贴对应序号卡片；按 <kbd>↩</kbd> 瞬发送达；<kbd>⇧ ↩</kbd> 自动剥离杂乱格式、纯文本安全直出。
+              集成 Apple Vision 框架自动识别截图中的中英文文字并纳入搜索；借助 LinkPresentation 自动拉取网页标题、站点图标与预览图，图片与链接不再盲找。
             </p>
           </div>
 
           <!-- Card 4 -->
           <div class="bento-card">
             <div class="bento-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
             </div>
-            <h3 class="bento-title">智能内容类型识别</h3>
+            <h3 class="bento-title">零焦点争夺与全键盘盲打</h3>
             <p class="bento-desc">
-              自动识别 Hex 十六进制色值并渲染调色预览；代码片段关键字侦测与等宽渲染；Web URL 智能折叠直达，清晰一目了然。
+              基于 <code>nonactivatingPanel</code> 悬浮架构，唤出不夺光标。支持 <kbd>⌘ 1~9</kbd> 瞬发、<kbd>⇧ ↩</kbd> 纯文本、<kbd>Space</kbd> 原生 QuickLook 预览与 <kbd>⌘ ←/→</kbd> 切分组。
             </p>
           </div>
 
           <!-- Card 5 -->
           <div class="bento-card">
             <div class="bento-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
             </div>
-            <h3 class="bento-title">纯本地与绝对隐私</h3>
+            <h3 class="bento-title">全格式与 Finder 文件流转</h3>
             <p class="bento-desc">
-              不含任何数据统计 SDK，零网络遥测，无需注册登录。所有数据保存在本地 Application Support，支持自定义保留天数与敏感数据清理。
+              支持 Finder 真实文件对象、RTF/HTML 富文本在线编辑、Hex/RGB 色块预览、多 Pinboard 分组归属，以及 Apple 通用剪贴板（Handoff）跨设备复制识别。
             </p>
           </div>
         </div>
@@ -230,7 +232,7 @@
         <div class="section-title-wrap">
           <span class="section-label">Keyboard Efficiency</span>
           <h2 class="section-title">行云流水的快捷键</h2>
-          <p class="section-subtitle">专为人机工学优化，支持在偏好设置中自由绑定习惯按键。</p>
+          <p class="section-subtitle">专为人机工学优化，支持在偏好设置中自由录制与自定义。</p>
         </div>
 
         <div style="max-width: 760px; margin: 0 auto;">
@@ -239,12 +241,22 @@
               <tr>
                 <td>
                   <div class="key-combo">
-                    <span class="kbd">⌘</span>
                     <span class="kbd">⇧</span>
+                    <span class="kbd">⌘</span>
                     <span class="kbd">V</span>
                   </div>
                 </td>
-                <td><strong>唤出 / 隐藏面板</strong>（全局快捷键，支持自由改键）</td>
+                <td><strong>唤出 / 隐藏主面板</strong>（全局快捷键，支持自由改键）</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="key-combo">
+                    <span class="kbd">⇧</span>
+                    <span class="kbd">⌘</span>
+                    <span class="kbd">C</span>
+                  </div>
+                </td>
+                <td><strong>唤出 Paste Stack</strong>（打开顺序粘贴队列悬浮窗）</td>
               </tr>
               <tr>
                 <td>
@@ -252,7 +264,7 @@
                     <span class="kbd">↩ Return</span>
                   </div>
                 </td>
-                <td><strong>直接粘贴</strong>（自动激活目标 App 并粘贴）</td>
+                <td><strong>直接粘贴</strong>（自动激活目标 App 并原样粘贴）</td>
               </tr>
               <tr>
                 <td>
@@ -261,7 +273,7 @@
                     <span class="kbd">↩ Return</span>
                   </div>
                 </td>
-                <td><strong>以纯文本粘贴</strong>（自动滤除富文本格式与杂乱样式）</td>
+                <td><strong>以纯文本粘贴</strong>（滤除富文本与杂乱排版，修饰键可自定义）</td>
               </tr>
               <tr>
                 <td>
@@ -270,32 +282,24 @@
                     <span class="kbd">1</span> ~ <span class="kbd">9</span>
                   </div>
                 </td>
-                <td><strong>瞬发粘贴前 9 项</strong>（根据角标直击目标）</td>
-              </tr>
-              <tr>
-                <td>
-                  <div class="key-combo">
-                    <span class="kbd">←</span> / <span class="kbd">→</span>
-                  </div>
-                </td>
-                <td><strong>左右浏览卡片</strong>（平滑滚动并自动对齐视野）</td>
-              </tr>
-              <tr>
-                <td>
-                  <div class="key-combo">
-                    <span class="kbd">⌫ Delete</span>
-                  </div>
-                </td>
-                <td><strong>删除选中卡片</strong>（在卡片浏览态下快速清理）</td>
+                <td><strong>瞬发粘贴前 9 项</strong>（修饰键可自定义）</td>
               </tr>
               <tr>
                 <td>
                   <div class="key-combo">
                     <span class="kbd">⌘</span>
-                    <span class="kbd">,</span>
+                    <span class="kbd">←</span> / <span class="kbd">→</span>
                   </div>
                 </td>
-                <td><strong>打开偏好设置</strong>（历史时长、热键录制、音效开关）</td>
+                <td><strong>切换 Pinboard 分组</strong>（在「剪贴板历史」与自定义分组间快速切换）</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="key-combo">
+                    <span class="kbd">Space</span>
+                  </div>
+                </td>
+                <td><strong>QuickLook 原生预览</strong>（大图、文件、长文本即时预览）</td>
               </tr>
               <tr>
                 <td>
@@ -315,8 +319,8 @@
     <section id="download" class="download-section">
       <div class="container">
         <div class="download-box">
-          <h2>即刻下载 PasteFlow</h2>
-          <p>免费、开源、无广告。开启迅捷优雅的原生剪贴体验。</p>
+          <h2>即刻下载 PasteFlow v2.0</h2>
+          <p>免费、开源、无广告。内置 GitHub 镜像加速检查更新，一键平滑升级。</p>
           
           <div class="download-options">
             <a href="https://github.com/thesadboy/PasteFlow/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-large">
@@ -352,7 +356,7 @@
         <div class="section-title-wrap">
           <span class="section-label">Questions & Answers</span>
           <h2 class="section-title">常见问题</h2>
-          <p class="section-subtitle">关于系统权限、隐私政策与兼容性的解答</p>
+          <p class="section-subtitle">关于系统权限、本地加密、自动更新与兼容性的解答</p>
         </div>
 
         <div class="faq-list">
@@ -362,7 +366,7 @@
               <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-answer">
-              这是 macOS 对未通过苹果年费开发者计划签名的开源应用施加的安全隔离。<br><br>
+              这是 macOS 对未通过苹果年费开发者计划公证的开源应用施加的安全隔离。<br><br>
               <strong>解除方法一（终端命令）：</strong><br>
               <code style="display:inline-block; margin: 4px 0; background:rgba(255,255,255,0.06); padding:4px 8px; border-radius:4px; color:#38bdf8;">xattr -cr /Applications/PasteFlow.app</code><br><br>
               <strong>解除方法二：</strong> 打开访达「应用程序」目录，<strong>按住 Control 键点击 PasteFlow</strong> 选择「打开」，在提示窗口点击「仍要打开」即可。
@@ -375,17 +379,17 @@
               <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-answer">
-              macOS 安全架构要求任何自动模拟按键（将选中的历史记录注入到目标软件中进行自动粘贴）必须获得辅助功能（Accessibility）授权。PasteFlow 绝不会利用该权限监听任何敏感输入或密码。
+              macOS 安全架构要求任何自动模拟按键（将选中的历史记录直接注入到当前应用粘贴）必须获得辅助功能（Accessibility）授权。你也可以在「设置 → 通用」中关闭「直接粘贴」，改为仅复制到剪贴板，此时无需辅助功能权限。
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-question">
-              <span>剪贴板历史数据会被同步或上传吗？</span>
+              <span>剪贴板历史数据如何存储？会上传到云端吗？</span>
               <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-answer">
-              绝对不会。PasteFlow 没有引入任何第三方分析 SDK 或云端同步服务。所有记录均存储于本机 <code>~/Library/Application Support/PasteFlow/</code> 目录，支持在偏好设置中自由调整历史保留期或随时一键清空。
+              绝不上传。PasteFlow v2.0 将所有历史数据经 <strong>AES-256-GCM 透明加密</strong>后存储于本机 <code>~/Library/Application Support/PasteFlow/pasteflow.sqlite</code> 及加密附件目录，主密钥由 macOS Keychain 托管，磁盘无明文残留；同时自动过滤密码管理器与敏感剪贴板标记。
             </div>
           </div>
 
@@ -395,17 +399,17 @@
               <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-answer">
-              全面原生支持。PasteFlow 采用原生 Swift 构建，完美适配 Apple Silicon (M1/M2/M3/M4 系列) 以及传统 Intel 处理器，无额外运行时开销，内存占用仅 30MB 左右。
+              全面原生支持。PasteFlow 采用纯原生 Swift 构建，零第三方依赖，完美适配 Apple Silicon (M1/M2/M3/M4 系列) 与 Intel 处理器，二进制仅 1.4MB，冷启动采用前 200 条同步加载 + 后台渐进合并，启动即用。
             </div>
           </div>
 
           <div class="faq-item">
             <button class="faq-question">
-              <span>如何自定义唤出快捷键？</span>
+              <span>国内网络环境可以正常检查和下载更新吗？</span>
               <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-answer">
-              按快捷键 <code>⌘ ,</code> 或点击菜单栏状态图标进入「偏好设置 -> 快捷键」，点击录制框，直接按下你习惯的组合键（如 <code>⌥ Space</code> 或 <code>⌥ V</code>）即可即时生效。
+              可以。PasteFlow 内置原生更新引擎，检查版本与下载安装包时优先通过 GitHub 镜像代理加速，遇到异常自动静默回退到 GitHub 直连，并在下载完成后自动挂载 DMG 完成覆盖更新与重启。
             </div>
           </div>
         </div>

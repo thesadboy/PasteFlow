@@ -1,314 +1,300 @@
 import AppKit
-import SwiftUI
+import Carbon
+import Combine
+import Foundation
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    public static var shared: AppDelegate? {
-        NSApp.delegate as? AppDelegate
-    }
-    
-    private var statusItem: NSStatusItem?
-    private var statusMenu: NSMenu!
-    
+public final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private var storage: StorageService!
+    private var pasteStack: PasteStackModel!
+    private var monitor: ClipboardMonitor!
+    private var hotKeyManager: HotKeyManager!
+    private var shelfController: ShelfPanelController!
+    private var stackController: PasteStackPanelController!
+    private var settingsController: SettingsWindowController!
+    private var onboardingController: OnboardingWindowController!
+    private var cancellables: Set<AnyCancellable> = []
+
+    private var pauseMenuItem: NSMenuItem!
+
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        // Run as menu bar accessory app — no Dock icon
-        NSApp.setActivationPolicy(.accessory)
-        
-        // Setup Menu Bar Item if enabled
-        updateStatusBarVisibility()
-        
-        // Start Clipboard Monitoring
-        ClipboardMonitor.shared.startMonitoring()
-        
-        // Register Global Carbon HotKey: Cmd + Shift + V
-        HotkeyManager.shared.registerGlobalHotkey()
-        
-        // Register Apple Event handler for reopen (e.g. double clicking app icon while already running)
-        NSAppleEventManager.shared().setEventHandler(
-            self,
-            andSelector: #selector(handleReopenAppleEvent(_:withReplyEvent:)),
-            forEventClass: AEEventClass(kCoreEventClass),
-            andEventID: AEEventID(kAEReopenApplication)
-        )
-        
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(pauseStatusChanged),
-            name: NSNotification.Name("PasteFlowPauseStatusChanged"),
-            object: nil
-        )
-        
-        print("[PasteFlow] App launched successfully. Press Cmd+Shift+V to toggle.")
-    }
-    
-    @objc private func pauseStatusChanged() {
-        DispatchQueue.main.async { [weak self] in
-            if AppState.shared.isMonitoringPaused {
-                self?.statusItem?.button?.toolTip = "PasteFlow (\(AppState.shared.pauseStatusDescription))"
-            } else {
-                self?.statusItem?.button?.toolTip = "PasteFlow"
+        NSApp.setActivationPolicy(PasteSettings.shared.runInBackground ? .accessory : .regular)
+
+        storage = StorageService()
+        pasteStack = PasteStackModel()
+        monitor = ClipboardMonitor(storage: storage, settings: .shared, pasteStack: pasteStack)
+        settingsController = SettingsWindowController(
+            settings: .shared,
+            storage: storage,
+            onOpenOnboarding: { [weak self] in
+                self?.onboardingController.show()
             }
+        )
+        onboardingController = OnboardingWindowController(settings: .shared)
+        shelfController = ShelfPanelController(
+            storage: storage,
+            monitor: monitor,
+            settings: .shared,
+            onOpenSettings: { [weak self] in
+                self?.settingsController.show(tab: .general)
+            },
+            onOpenAbout: { [weak self] in
+                self?.settingsController.show(tab: .about)
+            },
+            onOpenHelp: { [weak self] in
+                self?.onboardingController.show()
+            }
+        )
+        stackController = PasteStackPanelController(
+            stackModel: pasteStack,
+            monitor: monitor,
+            onClose: {}
+        )
+
+        setupMainMenu()
+        setupMenuBar()
+        setupHotKeys()
+        observeSettingsChanges()
+        monitor.start()
+
+        if !PasteSettings.shared.hasCompletedOnboarding {
+            onboardingController.show()
         }
     }
-    
-    public func applicationWillTerminate(_ notification: Notification) {
-        ClipboardMonitor.shared.stopMonitoring()
-        HotkeyManager.shared.unregisterGlobalHotkeys()
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "退出 PasteFlow", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "编辑")
+        editMenu.addItem(NSMenuItem(title: "撤销", action: Selector(("undo:")), keyEquivalent: "z"))
+        editMenu.addItem(NSMenuItem(title: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "窗口")
+        windowMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
-    
-    // MARK: - Reopen Handlers (Double clicking app in Finder/Launchpad/Spotlight while running)
-    
+
+    private func setupMenuBar() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName: "clipboard.on.clipboard", accessibilityDescription: "PasteFlow")
+            button.toolTip = "PasteFlow (⇧⌘V)"
+        }
+
+        let menu = NSMenu()
+        let showItem = NSMenuItem(title: "显示 PasteFlow", action: #selector(toggleShelf), keyEquivalent: "V")
+        showItem.keyEquivalentModifierMask = [.command, .shift]
+        menu.addItem(showItem)
+
+        let stackItem = NSMenuItem(title: "Paste Stack", action: #selector(toggleStack), keyEquivalent: "C")
+        stackItem.keyEquivalentModifierMask = [.command, .shift]
+        menu.addItem(stackItem)
+
+        menu.addItem(.separator())
+
+        pauseMenuItem = NSMenuItem(title: "暂停捕获", action: nil, keyEquivalent: "")
+        let pauseSubmenu = NSMenu()
+        pauseSubmenu.addItem(NSMenuItem(title: "暂停 15 分钟", action: #selector(pause15Minutes), keyEquivalent: ""))
+        pauseSubmenu.addItem(NSMenuItem(title: "暂停 1 小时", action: #selector(pause1Hour), keyEquivalent: ""))
+        pauseSubmenu.addItem(NSMenuItem(title: "暂停直到恢复", action: #selector(togglePause), keyEquivalent: ""))
+        pauseMenuItem.submenu = pauseSubmenu
+        menu.addItem(pauseMenuItem)
+
+        let clearItem = NSMenuItem(title: "清除历史记录…", action: #selector(clearHistory), keyEquivalent: "")
+        menu.addItem(clearItem)
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: "设置…", action: #selector(openSettings), keyEquivalent: ",")
+        menu.addItem(settingsItem)
+
+        let onboardingItem = NSMenuItem(title: "入门指南…", action: #selector(openOnboarding), keyEquivalent: "")
+        menu.addItem(onboardingItem)
+
+        let updateItem = NSMenuItem(title: "检查更新…", action: #selector(checkForUpdates), keyEquivalent: "")
+        menu.addItem(updateItem)
+
+        menu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: "退出 PasteFlow", action: #selector(quitApp), keyEquivalent: "q")
+        menu.addItem(quitItem)
+
+        statusItem.menu = menu
+        statusItem.isVisible = PasteSettings.shared.showMenuBarIcon
+    }
+
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        DispatchQueue.main.async {
-            AppState.shared.showOverlay()
-        }
+        shelfController.show()
         return true
     }
-    
-    @objc private func handleReopenAppleEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
-        DispatchQueue.main.async {
-            AppState.shared.showOverlay()
-        }
-    }
-    
+
     public func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
-            if url.host == "settings" || url.path.contains("settings") {
-                SettingsWindowManager.shared.showSettingsWindow()
-            } else if url.host == "toggle" || url.path.contains("toggle") {
-                AppState.shared.toggleOverlay()
-            } else if url.host == "show" || url.path.contains("show") {
-                AppState.shared.showOverlay()
-            }
-        }
-    }
-    
-    // MARK: - Status Bar Setup
-    
-    public func updateStatusBarVisibility() {
-        let showIcon = UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true
-        if showIcon {
-            if statusItem == nil {
-                setupStatusBar()
-            }
-        } else {
-            if let item = statusItem {
-                NSStatusBar.system.removeStatusItem(item)
-                statusItem = nil
-            }
-        }
-    }
-    
-    private func setupStatusBar() {
-        guard statusItem == nil else { return }
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem = item
-        if let button = item.button {
-            if let image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "PasteFlow") {
-                let config = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
-                button.image = image.withSymbolConfiguration(config)
-            } else if let image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "PasteFlow") {
-                button.image = image
-            } else {
-                button.title = "📋"
-            }
-            button.target = self
-            button.action = #selector(statusBarButtonClicked(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        }
-        
-        buildMenu()
-    }
-    
-    @objc private func statusBarButtonClicked(_ sender: NSStatusBarButton) {
-        guard let event = NSApp.currentEvent else { return }
-        
-        if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
-            // Right Click shows standard menu
-            updateRecentItemsMenu()
-            statusItem?.menu = statusMenu
-            statusItem?.button?.performClick(nil)
-            statusItem?.menu = nil
-        } else {
-            // Left click toggles the iconic bottom shelf!
-            AppState.shared.toggleOverlay()
-        }
-    }
-    
-    private func buildMenu() {
-        statusMenu = NSMenu()
-        statusMenu.delegate = self
-        updateRecentItemsMenu()
-    }
-    
-    private func updateRecentItemsMenu() {
-        statusMenu.removeAllItems()
-        
-        // Toggle item
-        let toggleItem = NSMenuItem(
-            title: "显示 / 隐藏 PasteFlow (\(HotkeyManager.shared.currentDisplayString))",
-            action: #selector(togglePaste),
-            keyEquivalent: ""
-        )
-        toggleItem.target = self
-        statusMenu.addItem(toggleItem)
-        
-        statusMenu.addItem(NSMenuItem.separator())
-        
-        // Recent 5 items section
-        let recentHeader = NSMenuItem(title: "最近剪贴板：", action: nil, keyEquivalent: "")
-        recentHeader.isEnabled = false
-        statusMenu.addItem(recentHeader)
-        
-        let recentItems = Array(AppState.shared.items.prefix(5))
-        if recentItems.isEmpty {
-            let emptyItem = NSMenuItem(title: "  (暂无历史记录)", action: nil, keyEquivalent: "")
-            emptyItem.isEnabled = false
-            statusMenu.addItem(emptyItem)
-        } else {
-            for (idx, item) in recentItems.enumerated() {
-                var title = item.plainText.replacingOccurrences(of: "\n", with: " ")
-                if title.count > 30 {
-                    title = String(title.prefix(30)) + "..."
+            guard let scheme = url.scheme?.lowercased(), scheme == "pasteflow" || scheme == "pasto" else { continue }
+            switch url.host?.lowercased() {
+            case "stack":
+                stackController.show()
+            case "search":
+                if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                   let q = comps.queryItems?.first(where: { $0.name == "q" })?.value {
+                    shelfController.state.query = q
                 }
-                let menuItem = NSMenuItem(
-                    title: "  \(idx + 1). \(title)",
-                    action: #selector(recentItemClicked(_:)),
-                    keyEquivalent: ""
-                )
-                menuItem.representedObject = item
-                menuItem.target = self
-                statusMenu.addItem(menuItem)
+                shelfController.show()
+            default:
+                shelfController.show()
             }
         }
-        
-        statusMenu.addItem(NSMenuItem.separator())
-        
-        // Settings item
-        let settingsItem = NSMenuItem(
-            title: "偏好设置...",
-            action: #selector(openSettings),
-            keyEquivalent: ","
-        )
-        settingsItem.target = self
-        statusMenu.addItem(settingsItem)
-        
-        // Check for updates item
-        let updateItem = NSMenuItem(
-            title: "检查更新...",
-            action: #selector(checkForUpdates),
-            keyEquivalent: ""
-        )
-        updateItem.target = self
-        statusMenu.addItem(updateItem)
-        
-        // Pause / Resume item with durations
-        if AppState.shared.isMonitoringPaused {
-            let resumeItem = NSMenuItem(
-                title: "启用 PasteFlow (\(AppState.shared.pauseStatusDescription))",
-                action: #selector(resumeMonitoringAction),
-                keyEquivalent: ""
-            )
-            resumeItem.target = self
-            statusMenu.addItem(resumeItem)
-        } else {
-            let pauseMenu = NSMenu()
-            
-            let item10 = NSMenuItem(title: "暂停 10 分钟", action: #selector(pause10MinutesAction), keyEquivalent: "")
-            item10.target = self
-            pauseMenu.addItem(item10)
-            
-            let item15 = NSMenuItem(title: "暂停 15 分钟", action: #selector(pause15MinutesAction), keyEquivalent: "")
-            item15.target = self
-            pauseMenu.addItem(item15)
-            
-            let item30 = NSMenuItem(title: "暂停 30 分钟", action: #selector(pause30MinutesAction), keyEquivalent: "")
-            item30.target = self
-            pauseMenu.addItem(item30)
-            
-            let item60 = NSMenuItem(title: "暂停 1 小时", action: #selector(pause1HourAction), keyEquivalent: "")
-            item60.target = self
-            pauseMenu.addItem(item60)
-            
-            pauseMenu.addItem(NSMenuItem.separator())
-            
-            let itemForever = NSMenuItem(title: "永久暂停", action: #selector(pauseIndefinitelyAction), keyEquivalent: "")
-            itemForever.target = self
-            pauseMenu.addItem(itemForever)
-            
-            let pauseItem = NSMenuItem(title: "暂停 PasteFlow", action: nil, keyEquivalent: "")
-            pauseItem.submenu = pauseMenu
-            statusMenu.addItem(pauseItem)
+    }
+
+    private func setupHotKeys() {
+        if hotKeyManager == nil {
+            hotKeyManager = HotKeyManager()
         }
-        
-        // Clear history item
-        let clearItem = NSMenuItem(
-            title: "清空剪贴板历史记录",
-            action: #selector(clearHistory),
-            keyEquivalent: ""
-        )
-        clearItem.target = self
-        statusMenu.addItem(clearItem)
-        
-        statusMenu.addItem(NSMenuItem.separator())
-        
-        // Quit item
-        let quitItem = NSMenuItem(
-            title: "退出 PasteFlow",
-            action: #selector(quitApp),
-            keyEquivalent: "q"
-        )
-        quitItem.target = self
-        statusMenu.addItem(quitItem)
+        hotKeyManager.unregisterAll()
+
+        if let pasteBinding = PasteSettings.shared.activatePasteShortcut {
+            hotKeyManager.register(
+                keyCode: pasteBinding.keyCode,
+                modifiers: pasteBinding.modifiers
+            ) { [weak self] in
+                self?.shelfController.toggle()
+            }
+        }
+
+        if let stackBinding = PasteSettings.shared.activatePasteStackShortcut {
+            hotKeyManager.register(
+                keyCode: stackBinding.keyCode,
+                modifiers: stackBinding.modifiers
+            ) { [weak self] in
+                self?.stackController.toggle()
+            }
+        }
     }
-    
-    // MARK: - Actions
-    
-    @objc private func togglePaste() {
-        AppState.shared.toggleOverlay()
+
+    private func observeSettingsChanges() {
+        PasteSettings.shared.$activatePasteShortcut
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.setupHotKeys() }
+            .store(in: &cancellables)
+
+        PasteSettings.shared.$activatePasteStackShortcut
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.setupHotKeys() }
+            .store(in: &cancellables)
+
+        PasteSettings.shared.$showMenuBarIcon
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] show in
+                self?.statusItem.isVisible = show
+            }
+            .store(in: &cancellables)
+
+        PasteSettings.shared.$runInBackground
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { bg in
+                NSApp.setActivationPolicy(bg ? .accessory : .regular)
+            }
+            .store(in: &cancellables)
     }
-    
-    @objc private func recentItemClicked(_ sender: NSMenuItem) {
-        guard let item = sender.representedObject as? ClipItem else { return }
-        PasteManager.shared.paste(item: item)
+
+    @objc private func toggleShelf() {
+        shelfController.toggle()
     }
-    
+
+    @objc private func toggleStack() {
+        stackController.toggle()
+    }
+
+    @objc private func pause15Minutes() {
+        monitor.pause(for: 15 * 60)
+        updatePauseMenuUI()
+    }
+
+    @objc private func pause1Hour() {
+        monitor.pause(for: 60 * 60)
+        updatePauseMenuUI()
+    }
+
+    @objc private func togglePause() {
+        if monitor.isPaused {
+            monitor.resume()
+        } else {
+            monitor.pause(for: nil)
+        }
+        updatePauseMenuUI()
+    }
+
+    private func updatePauseMenuUI() {
+        if monitor.isPaused {
+            pauseMenuItem.title = "恢复捕获"
+            pauseMenuItem.submenu = nil
+            pauseMenuItem.action = #selector(togglePause)
+        } else {
+            pauseMenuItem.title = "暂停捕获"
+            pauseMenuItem.action = nil
+            let sub = NSMenu()
+            sub.addItem(NSMenuItem(title: "暂停 15 分钟", action: #selector(pause15Minutes), keyEquivalent: ""))
+            sub.addItem(NSMenuItem(title: "暂停 1 小时", action: #selector(pause1Hour), keyEquivalent: ""))
+            sub.addItem(NSMenuItem(title: "暂停直到恢复", action: #selector(togglePause), keyEquivalent: ""))
+            pauseMenuItem.submenu = sub
+        }
+        if let button = statusItem.button {
+            let symbol = monitor.isPaused ? "pause.circle" : "clipboard.on.clipboard"
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "PasteFlow")
+        }
+    }
+
+    @objc private func clearHistory() {
+        let alert = NSAlert()
+        alert.messageText = "您确定要删除剪贴板历史记录吗？"
+        alert.informativeText = "已固定的项目和 Pinboards 不会被删除。此操作无法撤销。"
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "删除历史")
+        alert.addButton(withTitle: "取消")
+        if alert.runModal() == .alertFirstButtonReturn {
+            storage.clearUnpinnedHistory()
+        }
+    }
+
     @objc private func openSettings() {
-        SettingsWindowManager.shared.showSettingsWindow()
+        settingsController.show()
     }
-    
+
+    @objc private func openOnboarding() {
+        onboardingController.show()
+    }
+
     @objc private func checkForUpdates() {
+        settingsController.show(tab: .about)
         UpdateManager.shared.checkForUpdates()
     }
-    
-    @objc private func resumeMonitoringAction() {
-        AppState.shared.resumeMonitoring()
-    }
-    
-    @objc private func pause10MinutesAction() {
-        AppState.shared.pauseMonitoring(for: .tenMinutes)
-    }
-    
-    @objc private func pause15MinutesAction() {
-        AppState.shared.pauseMonitoring(for: .fifteenMinutes)
-    }
-    
-    @objc private func pause30MinutesAction() {
-        AppState.shared.pauseMonitoring(for: .thirtyMinutes)
-    }
-    
-    @objc private func pause1HourAction() {
-        AppState.shared.pauseMonitoring(for: .oneHour)
-    }
-    
-    @objc private func pauseIndefinitelyAction() {
-        AppState.shared.pauseMonitoring(for: .indefinitely)
-    }
-    
-    @objc private func clearHistory() {
-        AppState.shared.clearHistory()
-    }
-    
+
     @objc private func quitApp() {
+        storage.flush()
         NSApp.terminate(nil)
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        storage?.flush()
     }
 }

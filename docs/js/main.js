@@ -1,4 +1,4 @@
-// PasteFlow Website Interactive Logic
+// PasteFlow v2.0 Website Interactive Logic
 document.addEventListener('DOMContentLoaded', () => {
   initSimDeck();
   initFaqAccordion();
@@ -9,64 +9,67 @@ document.addEventListener('DOMContentLoaded', () => {
 const sampleCards = [
   {
     id: 1,
-    type: 'code',
-    typeName: 'Swift',
-    category: 'code',
+    type: 'text',
+    typeName: '文本',
+    category: 'text',
     badge: '⌘ 1',
-    content: `func pasteItem(_ item: ClipItem) {\n    let pboard = NSPasteboard.general\n    pboard.clearContents()\n    self.sendCmdV()\n}`,
+    content: `let vault = CryptoVault.shared\nlet sealed = try vault.encrypt(payload)\n// SQLite WAL + AES-256-GCM 静态加密`,
     app: 'Xcode',
     time: '刚刚'
   },
   {
     id: 2,
-    type: 'color',
-    typeName: '色值',
-    category: 'color',
+    type: 'image',
+    typeName: '图片 · OCR',
+    category: 'image',
     badge: '⌘ 2',
-    colorHex: '#0A84FF',
-    app: 'Figma',
+    imageTitle: '发票截图 1280×720',
+    ocrText: '电子发票号码：24312000000123456 · 金额 ¥299.00',
+    app: '预览',
     time: '2分钟前'
   },
   {
     id: 3,
-    type: 'file',
-    typeName: '文件',
-    category: 'file',
+    type: 'color',
+    typeName: '色值',
+    category: 'color',
     badge: '⌘ 3',
-    fileName: 'PasteFlow.dmg',
-    fileSize: '2.2 MB',
-    app: 'Finder',
+    colorHex: '#0A84FF',
+    colorRgb: 'rgb(10, 132, 255)',
+    app: 'Figma',
     time: '5分钟前'
   },
   {
     id: 4,
-    type: 'link',
-    typeName: '链接',
-    category: 'link',
+    type: 'file',
+    typeName: '文件',
+    category: 'file',
     badge: '⌘ 4',
-    content: 'https://github.com/thesadboy/PasteFlow',
-    app: 'Safari',
-    time: '12分钟前'
+    fileName: 'PasteFlow.dmg',
+    fileSize: '2.1 MB',
+    app: 'Finder',
+    time: '10分钟前'
   },
   {
     id: 5,
-    type: 'text',
-    typeName: '纯文本',
-    category: 'text',
+    type: 'link',
+    typeName: '链接',
+    category: 'link',
     badge: '⌘ 5',
-    content: '重新想象 macOS 剪贴板的流转体验：更快、更轻、更纯粹。',
-    app: 'Notes',
-    time: '半小时前'
+    linkTitle: 'thesadboy/PasteFlow · GitHub',
+    content: 'https://github.com/thesadboy/PasteFlow',
+    app: 'Safari',
+    time: '18分钟前'
   },
   {
     id: 6,
-    type: 'code',
-    typeName: 'Shell',
-    category: 'code',
+    type: 'text',
+    typeName: '文本',
+    category: 'text',
     badge: '⌘ 6',
-    content: `./scripts/run.sh # 编译并安装`,
-    app: 'Terminal',
-    time: '1小时前'
+    content: 'PasteFlow v2.0：AES-256 本地加密、FTS5 毫秒检索、Vision OCR 识字与 Paste Stack 顺序粘贴。',
+    app: '备忘录',
+    time: '半小时前'
   }
 ];
 
@@ -84,7 +87,7 @@ function initSimDeck() {
 
   function renderDeck() {
     deck.innerHTML = '';
-    
+
     if (filteredItems.length === 0) {
       deck.innerHTML = `<div style="padding: 40px; text-align: center; color: var(--text-tertiary); width: 100%;">未检索到符合条件的剪贴卡片</div>`;
       return;
@@ -96,13 +99,26 @@ function initSimDeck() {
       card.dataset.index = index;
 
       let bodyHtml = '';
-      if (item.type === 'code') {
-        bodyHtml = `<div class="clip-preview-code"><code>${escapeHtml(item.content)}</code></div>`;
+      if (item.type === 'image') {
+        bodyHtml = `
+          <div class="clip-preview-file">
+            <div class="file-icon-wrap">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </div>
+            <div class="file-name">${escapeHtml(item.imageTitle)}</div>
+            <div class="file-meta" style="margin-top: 4px; line-height: 1.4;">OCR: ${escapeHtml(item.ocrText)}</div>
+          </div>
+        `;
       } else if (item.type === 'color') {
         bodyHtml = `
           <div class="clip-preview-color">
             <div class="color-swatch" style="background-color: ${item.colorHex};"></div>
             <div class="color-hex">${item.colorHex}</div>
+            <div class="file-meta">${item.colorRgb}</div>
           </div>
         `;
       } else if (item.type === 'file') {
@@ -114,12 +130,19 @@ function initSimDeck() {
                 <polyline points="14 2 14 8 20 8"></polyline>
               </svg>
             </div>
-            <div class="file-name">${item.fileName}</div>
-            <div class="file-meta">${item.fileSize}</div>
+            <div class="file-name">${escapeHtml(item.fileName)}</div>
+            <div class="file-meta">${escapeHtml(item.fileSize)}</div>
           </div>
         `;
       } else if (item.type === 'link') {
-        bodyHtml = `<div class="clip-preview-text" style="color: #60a5fa; text-decoration: underline;">${escapeHtml(item.content)}</div>`;
+        bodyHtml = `
+          <div class="clip-preview-text">
+            <div style="font-weight: 600; margin-bottom: 6px; color: var(--text-primary);">${escapeHtml(item.linkTitle)}</div>
+            <div style="color: #60a5fa; text-decoration: underline; word-break: break-all;">${escapeHtml(item.content)}</div>
+          </div>
+        `;
+      } else if (item.content && item.content.includes('\n')) {
+        bodyHtml = `<div class="clip-preview-code"><code>${escapeHtml(item.content)}</code></div>`;
       } else {
         bodyHtml = `<div class="clip-preview-text">${escapeHtml(item.content)}</div>`;
       }
@@ -140,7 +163,6 @@ function initSimDeck() {
         </div>
       `;
 
-      // Click to select, Double click to copy/paste
       card.addEventListener('click', () => {
         selectedIndex = index;
         updateSelection();
@@ -177,12 +199,11 @@ function initSimDeck() {
 
   function triggerSimPaste(item) {
     if (!item) return;
-    const contentToCopy = item.content || item.colorHex || item.fileName || '';
+    const contentToCopy = item.content || item.ocrText || item.colorHex || item.fileName || '';
     if (navigator.clipboard) {
       navigator.clipboard.writeText(contentToCopy).catch(() => {});
     }
-    
-    // Show toast
+
     if (toast) {
       toast.classList.add('show');
       setTimeout(() => {
@@ -191,7 +212,6 @@ function initSimDeck() {
     }
   }
 
-  // Filter tabs
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       tabs.forEach(t => t.classList.remove('active'));
@@ -201,7 +221,6 @@ function initSimDeck() {
     });
   });
 
-  // Search filter
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       applyFilters(e.target.value);
@@ -213,6 +232,9 @@ function initSimDeck() {
     filteredItems = sampleCards.filter(item => {
       const matchCat = activeCategory === 'all' || item.category === activeCategory;
       const textMatch = (item.content || '').toLowerCase().includes(q) ||
+                        (item.ocrText || '').toLowerCase().includes(q) ||
+                        (item.imageTitle || '').toLowerCase().includes(q) ||
+                        (item.linkTitle || '').toLowerCase().includes(q) ||
                         (item.fileName || '').toLowerCase().includes(q) ||
                         (item.colorHex || '').toLowerCase().includes(q) ||
                         (item.typeName || '').toLowerCase().includes(q);
@@ -222,9 +244,7 @@ function initSimDeck() {
     renderDeck();
   }
 
-  // Keyboard navigation on simulator
   window.addEventListener('keydown', (e) => {
-    // If user is focused on an input element outside simulator, skip
     if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement !== searchInput) {
       return;
     }

@@ -5,10 +5,10 @@
   # PasteFlow (流贴)
 
   **重新想象 macOS 剪贴板的流转体验**  
-  更快、更轻、更纯粹。为极致键盘党、开发者与设计师量身打造的原生剪贴板管理器。
+  更快、更轻、更安全。为极致键盘党、开发者与设计师量身打造的纯原生 macOS 剪贴板管理器。
 
   [![macOS](https://img.shields.io/badge/macOS-13.0%2B-blue.svg?style=flat-square&logo=apple)](https://apple.com)
-  [![Swift](https://img.shields.io/badge/Swift-5.9-orange.svg?style=flat-square&logo=swift)](https://swift.org)
+  [![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg?style=flat-square&logo=swift)](https://swift.org)
   [![Release](https://img.shields.io/github/v/release/thesadboy/PasteFlow?style=flat-square&color=purple)](https://github.com/thesadboy/PasteFlow/releases)
   [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
   [![Website](https://img.shields.io/badge/Website-GitHub%20Pages-informational?style=flat-square)](https://thesadboy.github.io/PasteFlow/)
@@ -19,35 +19,29 @@
 
 ---
 
-## ✨ 核心特性
+## ✨ v2.0 核心特性
 
-- **🪟 原生 Finder 文件全流转**：
-  - 完美适配 macOS 文件流转规范，深度集成 `NSFilenamesPboardType` 与 `public.file-url`；
-  - 自动识别真实文件路径，优先于图片检测；
-  - 动态提取系统原生的文件类型图标（PDF、DMG、ZIP、代码文件等）与文件后缀角标；
-  - 可直接将文件卡片粘贴至 Finder、微信、桌面或终端。
+- **🔐 静态全量加密与本地隐私架构**：
+  - 底层采用 **SQLite WAL + AES-256-GCM 透明加密**，主密钥托管于 macOS Keychain，磁盘数据库与富文本/图片文件**零明文落盘**；
+  - 自动过滤 1Password / 钥匙串等隐私应用以及系统敏感/瞬态剪贴板标记，绝无外部遥测与数据上传。
+
+- **⚡ 毫秒级全文检索（FTS5 + OCR + Spotlight）**：
+  - 内置内存 **SQLite FTS5 trigram** 搜索引擎，万级历史记录下仍可毫秒级中英文子串实时检索；
+  - 集成 Apple **Vision** 框架自动对截图与图片进行中英文 OCR 文字识别，图片内文字可直接搜索；
+  - 集成 **LinkPresentation** 自动抓取网页链接的标题、站点图标与预览图。
+
+- **📚 Paste Stack（顺序粘贴队列）**：
+  - 按 `⇧ ⌘ C` 呼出独立悬浮队列窗口，开启录制后连续复制的多条内容自动入队，按顺序逐条粘贴，适合批量填表与资料搬运。
 
 - **🧊 沉浸式横向卡片流与零焦点争夺**：
-  - 底层基于 `.nonactivatingPanel` 风格悬浮设计；
-  - 唤出时不夺走当前前台编辑软件的光标与工作焦点，选定后毫秒级还原。
+  - 基于 `.nonactivatingPanel` 悬浮设计，唤出时不抢占当前应用光标；
+  - 支持 **QuickLook 原生空格预览**、**富文本在线编辑**、**多 Pinboard 分组归属**、**URL Scheme（`pasteflow://`）** 与 **Apple 通用剪贴板（Handoff）**。
 
-- **⚡ 全键盘盲打与瞬发**：
-  - 双手不离键盘，极速流畅输出；
-  - `⌘ 1` ~ `⌘ 9` 直达前 9 项历史；`↩ Return` 原样粘贴；`⇧ ↩` 滤除杂乱样式的纯文本粘贴。
-
-- **🧠 多维类型语义感知**：
-  - 自动识别代码片段并进行语法高亮；
-  - 智能感知十六进制 Hex 颜色代码（如 `#8B5CF6`）并实时渲染色块预览；
-  - 网页链接、高分辨率图片自适应排版。
-
-- **🛡️ 100% 隐私至上**：
-  - 绝无外部网络上传，不含任何追踪统计 SDK；
-  - 历史数据纯本地加密存储于 `~/Library/Application Support/PasteFlow/`；
-  - 支持多档历史保留期限与一键安全清空。
+- **🪟 多维内容与 Finder 文件流转**：
+  - 完整支持文本、富文本（RTF / HTML / RTFD）、网页链接、图片、十六进制/RGB 颜色色块以及 Finder 文件列表。
 
 - **🔄 原生无缝自动更新**：
-  - 直连 GitHub Releases 官方 API，零外部依赖；
-  - 界面内实时展示下载进度条，支持自动覆盖安装与平滑重启。
+  - 直连 GitHub Releases 官方 API，零第三方依赖；支持界面进度条、自动挂载 DMG 覆盖安装与平滑重启。
 
 ---
 
@@ -55,15 +49,14 @@
 
 | 操作 | 快捷键 | 说明 |
 | :--- | :--- | :--- |
-| **唤出 / 隐藏** | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>V</kbd> | 全局呼出面板（支持在偏好设置中自由录制按键） |
+| **唤出 / 隐藏主面板** | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>V</kbd> | 全局呼出横向卡片流（可在设置中自定义） |
+| **唤出 Paste Stack** | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | 打开顺序粘贴队列悬浮窗（可在设置中自定义） |
 | **直接粘贴** | <kbd>↩ Return</kbd> 或 双击卡片 | 自动激活目标 App 并模拟粘贴 |
-| **纯文本粘贴** | <kbd>⇧</kbd> <kbd>↩ Return</kbd> | 自动过滤富文本与排版格式 |
-| **瞬发前 9 项** | <kbd>⌘</kbd> <kbd>1</kbd> ~ <kbd>⌘</kbd> <kbd>9</kbd> | 按数字序号瞬时定位并粘贴 |
-| **左右浏览** | <kbd>←</kbd> / <kbd>→</kbd> | 在横向卡片流中切换选定项 |
-| **删除卡片** | <kbd>⌫ Delete</kbd> | 删除当前卡片（智能隔离搜索输入框输入） |
-| **复制到剪贴板** | <kbd>⌘</kbd> <kbd>C</kbd> | 将选中卡片重新存入系统剪贴板（不自动粘贴） |
-| **偏好设置** | <kbd>⌘</kbd> <kbd>,</kbd> | 打开设置面板（配置历史期限、快捷键、音效） |
-| **关闭浮层** | <kbd>Esc</kbd> | 快速隐藏弹层 |
+| **纯文本粘贴** | <kbd>⇧</kbd> <kbd>↩ Return</kbd> | 滤除富文本与排版格式（修饰键可自定义） |
+| **快速粘贴前 9 项** | <kbd>⌘</kbd> <kbd>1</kbd> ~ <kbd>⌘</kbd> <kbd>9</kbd> | 按序号瞬时粘贴（修饰键可自定义） |
+| **切换 Pinboard 分组** | <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>⌘</kbd> <kbd>→</kbd> | 快速切换分组（可在设置中自定义） |
+| **QuickLook 预览** | <kbd>Space</kbd> | 原生快速预览图片/文件/文本内容 |
+| **关闭浮层** | <kbd>Esc</kbd> | 快速隐藏面板 |
 
 ---
 
@@ -72,46 +65,27 @@
 ### 方式 1：直接下载安装包（推荐）
 前往 [GitHub Releases](https://github.com/thesadboy/PasteFlow/releases) 页面，下载最新的 `PasteFlow.dmg`，双击打开并将 `PasteFlow.app` 拖入 `Applications`（应用程序）目录即可。
 
-### 方式 2：通过源码极速构建安装
+### 方式 2：通过源码构建安装
 ```bash
 # 1. 克隆代码仓库
 git clone https://github.com/thesadboy/PasteFlow.git
 cd PasteFlow
 
-# 2. 编译并直接安装至 /Applications 启动体验
+# 2. 运行单元测试
+swift test
+
+# 3. 编译并直接安装至 /Applications 启动体验
 ./scripts/run.sh
 ```
 
-> **系统要求**：macOS 13.0 (Ventura) 及更高版本（原生支持 Apple Silicon M 系列芯片与 Intel 处理器）。
+> **系统要求**：macOS 13.0 (Ventura) 及更高版本（原生支持 Apple Silicon 与 Intel）。
 
-#### ⚠️ 首次打开提示「无法验证开发者 / 恶意软件」怎么办？
-由于开源软件未加入苹果年费开发者计划公证，macOS Gatekeeper 会对下载的应用施加安全隔离限制。
-
-**最快解除方式（终端一行命令）：**
+#### ⚠️ 首次打开提示「无法验证开发者」怎么办？
+由于开源软件未加入苹果开发者公证，macOS Gatekeeper 会对下载的应用施加隔离属性。可在终端执行：
 ```bash
 xattr -cr /Applications/PasteFlow.app
 ```
-*或：打开「访达」->「应用程序」，**按住 Control 键点击 PasteFlow 图标**并选择「打开」，在弹出窗口点击「仍要打开」即可。*
-
----
-
-## 🔄 升级与更新
-
-PasteFlow 内置了轻量高效的**纯原生无缝升级引擎**（直连 GitHub Releases API）：
-
-1. **版本检测**：自动获取官方最新发布的 Release 版本、更新日志与 DMG 下载包；
-2. **可视化进度与一键安装**：
-   - 在「偏好设置 -> 关于」中点击 **「检查更新」**；
-   - 发现新版本时显示版本号，点击 **「下载并安装更新」** 直接在界面内显示下载进度条；
-   - 下载完成后，应用会在后台自动挂载 DMG 并更新覆盖 `/Applications/PasteFlow.app`，随后平滑重启生效。
-3. **状态栏快捷检查**：随时点击状态栏 PasteFlow 图标 -> 选择 **「检查更新...」** 即可。
-
----
-
-## 🔒 权限说明
-
-- **辅助功能权限（Accessibility）**：
-  PasteFlow 仅在您执行粘贴操作（按 <kbd>↩</kbd> 或双击卡片）时，通过系统的 `CGEvent` 发送 `Cmd+V` 键位事件以将选定内容注入目标应用。系统要求模拟按键必须获取辅助功能授权，应用**绝不会**利用此权限记录或窃取键盘输入。
+或在访达中按住 Control 点击应用图标选择「打开」。
 
 ---
 
@@ -120,13 +94,17 @@ PasteFlow 内置了轻量高效的**纯原生无缝升级引擎**（直连 GitHu
 ```
 PasteFlow/
 ├── Sources/PasteFlow/
-│   ├── App/          # 应用生命周期 AppDelegate 与 AppState 状态单例
-│   ├── Core/         # 剪贴板监听、粘贴执行、热键捕获、本地持久化与 GitHub Releases 升级管理器
-│   ├── Models/       # ClipItem、ContentType 与 Pinboard 数据模型
-│   └── UI/           # SwiftUI & AppKit 混合视图（卡片、毛玻璃弹层、偏好设置、状态栏菜单）
-├── docs/             # 官方网站 Landing Page（托管于 GitHub Pages）
-├── scripts/          # 本地编译 build.sh、安装启动 run.sh 与打包发布 dist.sh
-└── Package.swift     # Swift Package 依赖与构建配置
+│   ├── App/          # 入口 main.swift 与 AppDelegate（依赖装配、菜单栏、热键、URL Scheme）
+│   ├── Models/       # ClipItem、Pinboard、PasteSettings、快捷键与颜色解析模型
+│   ├── Services/     # SQLiteStore(WAL+FTS5)、CryptoVault(AES-GCM)、StorageService、
+│   │                 # ClipboardMonitor、EnrichmentService(OCR/Link/Spotlight)、
+│   │                 # HotKeyManager、QuickLookController、AsyncImageCache、UpdateManager
+│   └── UI/           # Shelf(底部弹层/卡片/预览/富文本编辑)、PasteStack、Settings、Onboarding
+├── Tests/PasteFlowTests/  # Swift Testing 单元测试（加密落盘、FTS5 检索、渐进加载、去重与清理）
+├── Resources/        # Info.plist 与 AppIcon.icns
+├── scripts/          # build.sh（打包 .app）、run.sh（安装运行）、dist.sh（测试+打包 DMG）
+├── docs/             # 官方网站 Landing Page（GitHub Pages）
+└── Package.swift     # Swift Package 零外部依赖配置
 ```
 
 ---
